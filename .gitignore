@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+_tmp_exec*.txt
+github-hitl-agent-sandbox/

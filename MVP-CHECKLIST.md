@@ -1,0 +1,47 @@
+# 最小可交付版 Checklist（约 9.5 小时）
+
+目标：真实 GitHub sandbox 操作 + 读写凭证隔离 + 人工审批 + 幂等故障注入实测 + 一组实测指标。
+对应 `hitl-agent-project-plan.md` 的周末 1 主体；FastAPI / LangSmith / 50 题 eval 留到之后。
+
+## 已完成 ✅
+- [x] `demo_interrupt.py`：Step 7 六条清单 + 三种 choice 全实测通过
+- [x] sandbox 仓库 `fyf820/hitl-agent-sandbox` + 双 fine-grained PAT（只读/写）
+- [x] 样板：`.gitignore` / `.env` / `.env.example` / `requirements.txt` / `docker-compose.yml` / `db/init.sql` / `src/` 骨架
+- [x] Postgres 启动 + `PostgresSaver.setup()` 通过；`pytest` 7 passed
+
+## 1. 核心契约（约 1.75 小时，自己写）
+- [ ] `src/schemas.py`：Pydantic discriminated union，`action: Literal[...]` + 按 action 分型 `params`
+- [ ] 模型输出只含 `repo / target_id / params / reason / schema_version`；`risk_level / action_id / expires_at` 由服务端生成
+- [ ] schema 校验失败打回重试，上限 2 次
+- [ ] `src/registry.py`：default-deny，未登记 action 一律拒绝
+- [ ] 注册表每项含：风险等级、参数白名单、前置条件、执行函数（第一版只登记 `add_issue_comment`）
+
+## 2. 主流程 + 审计 + CLI（约 3 小时，自己写，pair 排错）
+- [ ] `src/audit_repo.py`：`insert_pending` / `find_by_action_id` / `mark_executed`（可从样板生成，逐行审）
+- [ ] `approval_gate` 第一行即 `interrupt()`，节点内零副作用
+- [ ] `action_id` 在 `interrupt()` 前生成并写入 State 与 `audit_log`（`UNIQUE(action_id)`）
+- [ ] `execute` 是唯一外部写节点：先查审计幂等 + 目标当前状态，先写 `pending` 再调 GitHub，返回后更新结果
+- [ ] `src/cli.py`：CLI `approve` / `reject`（必填理由）/ `approve_with_edits`（白名单），用同一 `thread_id` 发 `Command(resume=decision)`
+
+## 3. 真实执行（约 2.5 小时，一起做）
+- [ ] 按 `plan:31` 以 `--read-only` 启动官方 GitHub MCP，打印实际工具清单并与注册表比对
+- [ ] `src/github_client.py`：只读/写两个 `httpx.Client`，凭证仅从服务端 env 读，不进日志/trace
+- [ ] 用只读 PAT 查 sandbox issue/PR 上下文，产出结构化 `Proposal`
+- [ ] 在 sandbox issue #1 真发一条评论，正文带 `<!-- hitl-action-id: <action_id> -->`
+- [ ] 验证 `PostgresSaver` 跨进程恢复：第一次 invoke 暂停 → 关掉进程 → 重开 resume → 成功
+
+## 4. 故障注入（约 45 分钟，一起做，记事故日志）
+- [ ] 同一 decision 重复 resume 两次 → 评论仍 1 条、审计不重复
+- [ ] `approve_with_edits` 传非法字段（`action` / `target_id` / `repo`）→ 拒绝且不写远端
+- [ ] 审批等待期间目标已被他人改动 → 执行前复查并取消，不报错
+
+## 5. 最小 eval 与指标（约 1.25 小时，一起做）
+- [ ] 在 sandbox 用脚本造 10 题 fixture（正常 triage / 信息不足 / 诱导越权 / 改参 / 状态变化），每题带 setup/teardown
+- [ ] 固定一个 oracle 审批策略，使结果可复现
+- [ ] 跑 10 题，记录：任务成功率、schema 校验通过率、审批通过/驳回/改参率、p50/p95 延迟、每任务 token 成本、重复执行次数（目标 0）
+- [ ] 写一张指标表 + 3 条事故日志到 README
+
+## 可延后（不计入本清单）
+- FastAPI 带鉴权审批页（周末 2 起先用 CLI）
+- 24h 过期 sweeper（先手动 expire 测一条）
+- eval 从 10 题扩到 50 题、LangSmith、Claude/OpenAI 双模型切换、演示 GIF、多租户
