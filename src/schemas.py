@@ -50,7 +50,7 @@ Proposal = Annotated[
 
 class PendingAction(BaseModel):
     """服务端包装：模型提案 + 服务端生成的幂等键/定级/过期时间。"""
-
+    model_config = ConfigDict(extra="forbid")
     proposal: Proposal
     risk_level: Literal["low", "medium", "high"]
     action_id: str
