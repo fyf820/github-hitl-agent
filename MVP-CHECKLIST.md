@@ -7,28 +7,29 @@
 - [x] `demo_interrupt.py`：Step 7 六条清单 + 三种 choice 全实测通过
 - [x] sandbox 仓库 `fyf820/hitl-agent-sandbox` + 双 fine-grained PAT（只读/写）
 - [x] 样板：`.gitignore` / `.env` / `.env.example` / `requirements.txt` / `docker-compose.yml` / `db/init.sql` / `src/` 骨架
-- [x] Postgres 启动 + `PostgresSaver.setup()` 通过；`pytest` 7 passed
+- [x] Postgres 启动 + `PostgresSaver.setup()` 通过；`pytest` 31 passed
+- [x] 端到端真批：sandbox issue #1 真发评论 + `<!-- hitl-action-id: ... -->` 标记回读 + `audit_log` `executed`（commit `c3a79d5`）
 
 ## 1. 核心契约（约 1.75 小时，自己写）
-- [ ] `src/schemas.py`：Pydantic discriminated union，`action: Literal[...]` + 按 action 分型 `params`
-- [ ] 模型输出只含 `repo / target_id / params / reason / schema_version`；`risk_level / action_id / expires_at` 由服务端生成
+- [x] `src/schemas.py`：Pydantic discriminated union，`action: Literal[...]` + 按 action 分型 `params`
+- [x] 模型输出只含 `repo / target_id / params / reason / schema_version`；`risk_level / action_id / expires_at` 由服务端生成
 - [ ] schema 校验失败打回重试，上限 2 次
-- [ ] `src/registry.py`：default-deny，未登记 action 一律拒绝
-- [ ] 注册表每项含：风险等级、参数白名单、前置条件、执行函数（第一版只登记 `add_issue_comment`）
+- [x] `src/registry.py`：default-deny，未登记 action 一律拒绝
+- [x] 注册表每项含：风险等级、参数白名单、前置条件、执行函数（第一版只登记 `add_issue_comment`；另两项 `execute_fn=None` 故意锁死）
 
 ## 2. 主流程 + 审计 + CLI（约 3 小时，自己写，pair 排错）
-- [ ] `src/audit_repo.py`：`insert_pending` / `find_by_action_id` / `mark_executed`（可从样板生成，逐行审）
-- [ ] `approval_gate` 第一行即 `interrupt()`，节点内零副作用
-- [ ] `action_id` 在 `interrupt()` 前生成并写入 State 与 `audit_log`（`UNIQUE(action_id)`）
-- [ ] `execute` 是唯一外部写节点：先查审计幂等 + 目标当前状态，先写 `pending` 再调 GitHub，返回后更新结果
-- [ ] `src/cli.py`：CLI `approve` / `reject`（必填理由）/ `approve_with_edits`（白名单），用同一 `thread_id` 发 `Command(resume=decision)`
+- [x] `src/audit_repo.py`：`insert_pending` / `find_by_action_id` / `mark_executed`（可从样板生成，逐行审）
+- [x] `approval_gate` 第一行即 `interrupt()`，节点内零副作用
+- [x] `action_id` 在 `interrupt()` 前生成并写入 State 与 `audit_log`（`UNIQUE(action_id)`）
+- [ ] `execute` 是唯一外部写节点：先查审计幂等 + 目标当前状态，先写 `pending` 再调 GitHub，返回后更新结果（幂等与审计已完成；**目标当前状态复查待做**）
+- [x] `src/cli.py`：CLI `approve` / `reject`（必填理由）/ `approve_with_edits`（白名单），用同一 `thread_id` 发 `Command(resume=decision)`
 
 ## 3. 真实执行（约 2.5 小时，一起做）
-- [ ] 按 `plan:31` 以 `--read-only` 启动官方 GitHub MCP，打印实际工具清单并与注册表比对
+- [x] 按 `plan:31` 以 `--read-only` 启动官方 GitHub MCP，打印实际工具清单并与注册表比对（`scripts/list_mcp_tools.py`：v2.4.2，30 个只读工具，写工具 0 个）
 - [ ] `src/github_client.py`：只读/写两个 `httpx.Client`，凭证仅从服务端 env 读，不进日志/trace
 - [ ] 用只读 PAT 查 sandbox issue/PR 上下文，产出结构化 `Proposal`
-- [ ] 在 sandbox issue #1 真发一条评论，正文带 `<!-- hitl-action-id: <action_id> -->`
-- [ ] 验证 `PostgresSaver` 跨进程恢复：第一次 invoke 暂停 → 关掉进程 → 重开 resume → 成功
+- [x] 在 sandbox issue #1 真发一条评论，正文带 `<!-- hitl-action-id: <action_id> -->`
+- [x] 验证 `PostgresSaver` 跨进程恢复：第一次 invoke 暂停 → 关掉进程 → 重开 resume → 成功（两独立进程，thread `cross-proc-verify-001`）
 
 ## 4. 故障注入（约 45 分钟，一起做，记事故日志）
 - [ ] 同一 decision 重复 resume 两次 → 评论仍 1 条、审计不重复
