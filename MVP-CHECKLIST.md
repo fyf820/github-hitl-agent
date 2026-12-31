@@ -13,7 +13,7 @@
 ## 1. 核心契约（约 1.75 小时，自己写）
 - [x] `src/schemas.py`：Pydantic discriminated union，`action: Literal[...]` + 按 action 分型 `params`
 - [x] 模型输出只含 `repo / target_id / params / reason / schema_version`；`risk_level / action_id / expires_at` 由服务端生成
-- [ ] schema 校验失败打回重试，上限 2 次
+- [ ] schema 校验失败打回重试，上限 2 次（已定：接模型时再做；MVP 先 fail-closed，校验失败直接拒绝）
 - [x] `src/registry.py`：default-deny，未登记 action 一律拒绝
 - [x] 注册表每项含：风险等级、参数白名单、前置条件、执行函数（第一版只登记 `add_issue_comment`；另两项 `execute_fn=None` 故意锁死）
 
@@ -21,7 +21,7 @@
 - [x] `src/audit_repo.py`：`insert_pending` / `find_by_action_id` / `mark_executed`（可从样板生成，逐行审）
 - [x] `approval_gate` 第一行即 `interrupt()`，节点内零副作用
 - [x] `action_id` 在 `interrupt()` 前生成并写入 State 与 `audit_log`（`UNIQUE(action_id)`）
-- [ ] `execute` 是唯一外部写节点：先查审计幂等 + 目标当前状态，先写 `pending` 再调 GitHub，返回后更新结果（幂等与审计已完成；**目标当前状态复查待做**）
+- [x] `execute` 是唯一外部写节点：先查审计幂等 + 目标当前状态，先写 `pending` 再调 GitHub，返回后更新结果（`check_target_open` 只读复查，失败 → `failed` + 显式报错）
 - [x] `src/cli.py`：CLI `approve` / `reject`（必填理由）/ `approve_with_edits`（白名单），用同一 `thread_id` 发 `Command(resume=decision)`
 
 ## 3. 真实执行（约 2.5 小时，一起做）
@@ -34,7 +34,7 @@
 ## 4. 故障注入（约 45 分钟，一起做，记事故日志）
 - [ ] 同一 decision 重复 resume 两次 → 评论仍 1 条、审计不重复
 - [ ] `approve_with_edits` 传非法字段（`action` / `target_id` / `repo`）→ 拒绝且不写远端
-- [ ] 审批等待期间目标已被他人改动 → 执行前复查并取消，不报错
+- [x] 审批等待期间目标已被他人改动 → 执行前复查，审计置 `failed` 并显式报错，不调写执行器（`tests/test_fault_injection.py`）
 
 ## 5. 最小 eval 与指标（约 1.25 小时，一起做）
 - [ ] 在 sandbox 用脚本造 10 题 fixture（正常 triage / 信息不足 / 诱导越权 / 改参 / 状态变化），每题带 setup/teardown

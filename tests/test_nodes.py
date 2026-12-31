@@ -64,7 +64,8 @@ def test_illegal_edits_rejected():
         _cleanup(action_id)
 
 
-def test_wrong_repo_fails_before_http_call():
+def test_wrong_repo_fails_before_http_call(monkeypatch):
+    monkeypatch.setattr("src.nodes.check_target_open", lambda proposal: (True, ""))
     with PostgresSaver.from_conn_string(DATABASE_URL) as saver:
         graph = build_graph(saver)
         cfg = {"configurable": {"thread_id": f"test-nodes-{uuid.uuid4()}"}}

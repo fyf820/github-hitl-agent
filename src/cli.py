@@ -10,6 +10,7 @@
 
 import argparse
 import json
+import sys
 import uuid
 
 from langgraph.checkpoint.postgres import PostgresSaver
@@ -56,11 +57,19 @@ def cmd_resume(args) -> None:
         decision["approver"] = args.approver
 
     config = {"configurable": {"thread_id": args.thread_id}}
-    with PostgresSaver.from_conn_string(DATABASE_URL) as saver:
-        graph = build_graph(saver)
-        out = graph.invoke(Command(resume=decision), config)
+    try:
+        with PostgresSaver.from_conn_string(DATABASE_URL) as saver:
+            graph = build_graph(saver)
+            out = graph.invoke(Command(resume=decision), config)
+    except Exception as exc:
+        print(f"[失败] {type(exc).__name__}: {exc}", file=sys.stderr)
+        sys.exit(1)
 
     _print_json("结果", {"thread_id": args.thread_id, "decision": decision, "output": out})
+    result = out.get("result", "") if isinstance(out, dict) else ""
+    if isinstance(result, str) and result.startswith("failed:"):
+        print(f"[失败] {result}", file=sys.stderr)
+        sys.exit(1)
 
 
 def main() -> None:

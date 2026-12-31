@@ -10,6 +10,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import TypedDict
 
+import httpx
 import psycopg
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import START, END, StateGraph
@@ -26,7 +27,12 @@ from .audit_repo import (
     mark_status,
 )
 from .config import get_config
-from .exceptions import ActionNotRegisteredError, ActionParameterError, ActionPreconditionError
+from .exceptions import (
+    ActionExecutionError,
+    ActionNotRegisteredError,
+    ActionParameterError,
+    ActionPreconditionError,
+)
 from .registry import ActionRegistry
 from .schemas import PendingAction
 
@@ -96,6 +102,27 @@ def approval_gate_node(state):
     return {"decision": decision}
 
 
+def check_target_open(proposal: dict) -> tuple[bool, str]:
+    """用只读 PAT 复查目标 issue 是否仍为 open；返回 (是否放行, 原因)。"""
+    token = get_config()["GITHUB_READ_PAT"]
+    if not token:
+        return False, "GITHUB_READ_PAT not set"
+    url = f"https://api.github.com/repos/{proposal['repo']}/issues/{proposal['target_id']}"
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+    try:
+        response = httpx.get(url, headers=headers, timeout=10.0)
+    except httpx.HTTPError as exc:
+        return False, f"target check failed: {type(exc).__name__}"
+    if response.status_code == 404:
+        return False, "target issue not found (404)"
+    if response.status_code != 200:
+        return False, f"target check failed: HTTP {response.status_code}"
+    state = response.json().get("state")
+    if state != "open":
+        return False, f"target issue state is '{state}'"
+    return True, ""
+
+
 def execute_node(state):
     """唯一外部写节点：审计幂等 → 决策/改参校验 → 占状态 → 调 execute_fn → 回写结果。"""
     action_id = state["action_id"]
@@ -161,6 +188,13 @@ def execute_node(state):
             {"before": proposal["params"], "after": edited_params}
             if edited_params is not None else None
         )
+        # 执行前复查目标状态；不通过则审计置 failed 并显式报错
+        target_ok, target_reason = check_target_open(proposal)
+        if not target_ok:
+            mark_status(conn, action_id, STATUS_FAILED, result=target_reason, decision=decision)
+            conn.commit()
+            raise ActionExecutionError(f"target precheck failed: {target_reason}")
+
         # 先原子占住 pending -> executed，再离开事务去调 GitHub
         claimed = mark_executed(
             conn, action_id, decision=decision, edit_diff=edit_diff,
