@@ -2,7 +2,8 @@
 
 提示（plan:60）：用同一 thread_id 调用 graph.invoke(Command(resume=decision), config)
 用法：
-    py -3.12 -m src.cli start --task "检查 sandbox issue #1"
+    py -3.12 -m src.cli start --task "检查 sandbox issue"
+    # prepare_node 用只读 PAT 查 sandbox open issues，产出结构化 Proposal
     py -3.12 -m src.cli resume --thread-id <tid> --choice approve
     py -3.12 -m src.cli resume --thread-id <tid> --choice reject --reason "CI 没过"
     py -3.12 -m src.cli resume --thread-id <tid> --choice approve_with_edits --body "改后正文"
@@ -16,7 +17,6 @@ import uuid
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
 
-from .config import get_config
 from .nodes import DATABASE_URL, build_graph
 
 
@@ -26,20 +26,16 @@ def _print_json(label: str, data) -> None:
 
 
 def cmd_start(args) -> None:
-    proposal = {
-        "action": "add_issue_comment",
-        "repo": args.repo or get_config()["SANDBOX_REPO"],
-        "target_id": args.target_id,
-        "params": {"body": args.body},
-        "reason": args.task,
-        "schema_version": "v1.0",
-    }
     thread_id = args.thread_id or str(uuid.uuid4())
     config = {"configurable": {"thread_id": thread_id}}
 
-    with PostgresSaver.from_conn_string(DATABASE_URL) as saver:
-        graph = build_graph(saver)
-        out = graph.invoke({"task": args.task, "proposal": proposal}, config)
+    try:
+        with PostgresSaver.from_conn_string(DATABASE_URL) as saver:
+            graph = build_graph(saver)
+            out = graph.invoke({"task": args.task}, config)
+    except Exception as exc:
+        print(f"[失败] {type(exc).__name__}: {exc}", file=sys.stderr)
+        sys.exit(1)
 
     if "__interrupt__" not in out:
         _print_json("未进入审批门（已直接结束）", out)
@@ -76,11 +72,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="HITL GitHub agent CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_start = sub.add_parser("start", help="生成提案并在 approvalGate 暂停")
+    p_start = sub.add_parser("start", help="从只读 GitHub 上下文生成提案并在 approvalGate 暂停")
     p_start.add_argument("--task", required=True, help="任务描述，写入 proposal.reason")
-    p_start.add_argument("--repo", default=None, help="默认取 .env 的 SANDBOX_REPO")
-    p_start.add_argument("--target-id", type=int, default=1)
-    p_start.add_argument("--body", default="HITL verdict: 已检查，建议合并")
     p_start.add_argument("--thread-id", default=None)
     p_start.set_defaults(func=cmd_start)
 

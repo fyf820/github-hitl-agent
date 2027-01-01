@@ -15,3 +15,11 @@ class ActionPreconditionError(Exception):
 
 class ActionParameterError(Exception):
     """自定义异常：action 参数不符合白名单要求。"""
+
+
+class GitHubAPIError(Exception):
+    """GitHub API 返回非预期状态；只带 status_code，不带请求头/响应正文，避免凭证进日志。"""
+
+    def __init__(self, status_code: int, message: str = "GitHub API error"):
+        self.status_code = status_code
+        super().__init__(f"{message}: HTTP {status_code}")

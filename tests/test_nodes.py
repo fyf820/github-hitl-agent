@@ -80,3 +80,38 @@ def test_wrong_repo_fails_before_http_call(monkeypatch):
             assert row["status"] == STATUS_FAILED
         finally:
             _cleanup(action_id)
+
+
+def test_prepare_generates_proposal_from_read_client(monkeypatch):
+    """只传 task 时，prepare_node 用只读 client 调 build_proposal，再进审批门。"""
+    calls = []
+    sentinel = object()
+
+    class FakeClientCM:
+        def __enter__(self):
+            return sentinel
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr("src.nodes.read_client", lambda: FakeClientCM())
+    monkeypatch.setattr(
+        "src.nodes.build_proposal",
+        lambda task, client, repo: calls.append((task, client, repo)) or dict(PROPOSAL),
+    )
+
+    with PostgresSaver.from_conn_string(DATABASE_URL) as saver:
+        graph = build_graph(saver)
+        cfg = {"configurable": {"thread_id": f"test-nodes-{uuid.uuid4()}"}}
+        paused = graph.invoke({"task": "真实任务"}, cfg)
+        assert "__interrupt__" in paused
+        action_id = paused["__interrupt__"][0].value["action_id"]
+        try:
+            assert calls == [("真实任务", sentinel, PROPOSAL["repo"])]
+            assert paused["__interrupt__"][0].value["proposal"] == PROPOSAL
+            with psycopg.connect(DATABASE_URL) as conn:
+                row = find_by_action_id(conn, action_id)
+            assert row["status"] == "pending"
+            assert row["proposal"] == PROPOSAL
+        finally:
+            _cleanup(action_id)

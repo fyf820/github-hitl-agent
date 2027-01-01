@@ -33,6 +33,8 @@ from .exceptions import (
     ActionParameterError,
     ActionPreconditionError,
 )
+from .github_client import read_client
+from .proposer import build_proposal
 from .registry import ActionRegistry
 from .schemas import PendingAction
 
@@ -61,7 +63,13 @@ class State(TypedDict):
 def prepare_node(state, config):
     """生成 action_id / 定级 / 过期时间并落 pending 审计；无外部写动作。"""
     action_id = str(uuid.uuid4())
-    raw_proposal = dict(state["proposal"])
+    # 生产路径只传 task，由只读上下文生成 Proposal；
+    # state["proposal"] 显式覆盖仅用于故障注入测试，CLI 不暴露该入口。
+    if state.get("proposal") is None:
+        with read_client() as client:
+            raw_proposal = build_proposal(state["task"], client, get_config()["SANDBOX_REPO"])
+    else:
+        raw_proposal = dict(state["proposal"])
     server = {
         "risk_level": ActionRegistry().check_action(
             raw_proposal["action"], raw_proposal["params"]
