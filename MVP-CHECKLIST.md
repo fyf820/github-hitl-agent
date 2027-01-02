@@ -13,7 +13,7 @@
 ## 1. 核心契约（约 1.75 小时，自己写）
 - [x] `src/schemas.py`：Pydantic discriminated union，`action: Literal[...]` + 按 action 分型 `params`
 - [x] 模型输出只含 `repo / target_id / params / reason / schema_version`；`risk_level / action_id / expires_at` 由服务端生成
-- [ ] schema 校验失败打回重试，上限 2 次（已定：接模型时再做；MVP 先 fail-closed，校验失败直接拒绝）
+- [x] schema 校验失败打回重试，上限 2 次（`src/model_client.py`：百炼 `qwen3.8-flash` + 策略校验，超上限 fail-closed）
 - [x] `src/registry.py`：default-deny，未登记 action 一律拒绝
 - [x] 注册表每项含：风险等级、参数白名单、前置条件、执行函数（第一版只登记 `add_issue_comment`；另两项 `execute_fn=None` 故意锁死）
 
@@ -27,7 +27,7 @@
 ## 3. 真实执行（约 2.5 小时，一起做）
 - [x] 按 `plan:31` 以 `--read-only` 启动官方 GitHub MCP，打印实际工具清单并与注册表比对（`scripts/list_mcp_tools.py`：v2.4.2，30 个只读工具，写工具 0 个）
 - [x] `src/github_client.py`：只读/写两个 `httpx.Client`，凭证仅从服务端 env 读，不进日志/trace（`executor.py` 改用 `write_client()`，仍为唯一写边界，真实 POST 201 通过）
-- [x] 用只读 PAT 查 sandbox issue/PR 上下文，产出结构化 `Proposal`（`src/proposer.py` 已接入 `prepare_node`，CLI `start` 只传 `--task`；真实端到端 comment `8288478002`）
+- [x] 用只读 PAT 查 sandbox issue/PR 上下文，交阿里云百炼 `qwen3.8-flash` 产出结构化 `Proposal`（`src/model_client.py::propose_with_model` 已接入 `prepare_node`，CLI `start` 只传 `--task`；确定性基线保留在 `src/proposer.py`；真实端到端 comment `8288478002`）
 - [x] 在 sandbox issue #1 真发一条评论，正文带 `<!-- hitl-action-id: <action_id> -->`
 - [x] 验证 `PostgresSaver` 跨进程恢复：第一次 invoke 暂停 → 关掉进程 → 重开 resume → 成功（两独立进程，thread `cross-proc-verify-001`）
 
@@ -45,4 +45,4 @@
 ## 可延后（不计入本清单）
 - FastAPI 带鉴权审批页（周末 2 起先用 CLI）
 - 24h 过期 sweeper（先手动 expire 测一条）
-- eval 从 10 题扩到 50 题、LangSmith、Claude/OpenAI 双模型切换、演示 GIF、多租户
+- eval 从 10 题扩到 50 题、LangSmith、Claude/OpenAI 备选 provider 切换、演示 GIF、多租户

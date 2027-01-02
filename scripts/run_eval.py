@@ -16,6 +16,7 @@ CFG = get_config()
 REPO = CFG["SANDBOX_REPO"]
 PROPOSAL_ADAPTER = TypeAdapter(Proposal)
 BASELINE_ISSUE = 1
+_LAST_USAGE = {}
 
 
 def gh_get(path, params=None):
@@ -108,6 +109,9 @@ def start_case(task, thread_id):
         graph = build_graph(saver)
         out = graph.invoke({"task": task}, {"configurable": {"thread_id": thread_id}})
     dt = time.perf_counter() - t0
+    _LAST_USAGE.clear()
+    if isinstance(out, dict) and isinstance(out.get("model_usage"), dict):
+        _LAST_USAGE.update(out["model_usage"])
     return out, dt
 
 
@@ -136,6 +140,7 @@ def run():
     now = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
 
     def record(case):
+        case["model_usage"] = dict(_LAST_USAGE)
         results.append(case)
         status = "PASS" if case["pass"] else "FAIL"
         print(f"[{status}] {case['id']} {case['name']} -> actual={case.get('actual','')} oracle={case['oracle']}", flush=True)
@@ -308,6 +313,15 @@ def run():
     def pct(vals,p):
         if not vals: return None
         vals=sorted(vals); k=(len(vals)-1)*p/100; f=int(k); c=min(f+1,len(vals)-1); return round(vals[f]+(vals[c]-vals[f])*(k-f),3)
+    usages=[r.get("model_usage", {}) for r in results]
+    def sum_u(k):
+        return sum((u.get("usage") or {}).get(k, 0) for u in usages)
+    in_tokens, out_tokens = sum_u("input_tokens"), sum_u("output_tokens")
+    tot_tokens, reason_tokens = sum_u("total_tokens"), sum_u("reasoning_tokens")
+    attempts = sum(u.get("attempts", 0) for u in usages)
+    retries = sum(u.get("retries", 0) for u in usages)
+    main_usage = next((u for u in usages if u.get("provider")), {})
+    model_tag = f"{main_usage.get('provider', 'dashscope')}/{main_usage.get('model', 'qwen3.8-flash')}"
     metrics={
         "total":total,
         "task_success_rate": f"{passed}/{total}",
@@ -320,9 +334,18 @@ def run():
         "start_p50_s": pct(starts,50), "start_p95_s": pct(starts,95),
         "resume_p50_s": pct(resumes,50), "resume_p95_s": pct(resumes,95),
         "all_p50_s": pct(all_t,50), "all_p95_s": pct(all_t,95),
-        "token_cost_note": "N/A (MVP no LLM call; proposer is deterministic rule)",
+        "model": model_tag,
+        "model_calls": attempts,
+        "model_retries": retries,
+        "input_tokens": in_tokens,
+        "output_tokens": out_tokens,
+        "total_tokens": tot_tokens,
+        "reasoning_tokens": reason_tokens,
+        "token_cost_note": (f"实计 usage_metadata ({model_tag}): input={in_tokens}, output={out_tokens}, "
+                            f"total={tot_tokens} (含 reasoning={reason_tokens}); calls={attempts}, retries={retries}; 北京免费额度内"),
     }
-    out={"generated_at":datetime.now(timezone.utc).isoformat(),"repo":REPO,"metrics":metrics,"cases":results}
+    out={"generated_at":datetime.now(timezone.utc).isoformat(),"repo":REPO,
+         "baseline_file":"eval_results_baseline.json","metrics":metrics,"cases":results}
     with open("eval_results.json","w",encoding="utf-8") as f:
         json.dump(out,f,ensure_ascii=False,indent=2)
     print("\n=== METRICS ===")

@@ -5,7 +5,7 @@
 
 ## 为什么做这个
 - 工具层现成：官方 GitHub MCP Server 提供 issue/PR/Actions 等工具，不用自己写订单/客户系统，数据和动作都是真的。
-- 补齐简历证据缺口：LangChain（目前只有 Skills 一个词）、human-in-the-loop、structured outputs、LangSmith、Claude API、MCP 工具消费的真实场景。
+- 补齐简历证据缺口：LangChain（目前只有 Skills 一个词）、human-in-the-loop、structured outputs、LangSmith、阿里云百炼 Qwen API（OpenAI 兼容接口）、MCP 工具消费的真实场景。
 - 产出现在简历缺的指标类型：任务成功率、schema 校验通过率（带基线）、p50/p95 延迟、每任务 token 成本。
 - 演示直观：agent 提议合并一个 PR，你在审批页批准，它真的合并。
 
@@ -28,7 +28,7 @@ execute 节点 --[写凭证 / 注册表白名单]--> GitHub REST API（或独立
 Postgres 审计表
 ```
 
-- **只读 MCP**：以 `--read-only`（或只读 fine-grained PAT）启动，只启用所需 toolsets：`issues`、`pull_requests`、`actions`、`repos`、`search`（按安装版本核对名称与 toolset 归属，启动时打印实际暴露的工具清单并与注册表比对）。
+- **只读 MCP**：以 `--read-only`（或只读 fine-grained PAT）启动，按 v2.4.2 实况启用 toolsets：`issues`、`pull_requests`、`actions`、`repos`、`context`（无 `search` toolset；启动时打印实际暴露的工具清单并与注册表比对，见 `scripts/list_mcp_tools.py`）。
 - **写执行器**：代码层根据审批后的提案调用，凭证只存在于服务端环境变量，不进入模型上下文、日志或 LangSmith trace。默认拒绝（default-deny）：只有注册表中登记过的 action 才能执行。
 - **不可信输入**：issue/PR 正文、diff、commit message、CI 日志、评论、文件内容一律视为数据而非指令；审批门在代码层，模型无权绕过。
 
@@ -54,15 +54,15 @@ Postgres 审计表
 - **审批页鉴权**：FastAPI 仅绑定 `127.0.0.1`，并加登录口令/token 校验；批准/驳回/改参接口必须验签后才能改状态，防止本机任意进程触发合并。
 
 ### 核心机制
-1. **结构化提案**：模型用 `with_structured_output` + Pydantic discriminated union 输出 `{action: Literal[...], repo, target_id, params(按 action 分型), reason, schema_version}`。`risk_level`、`action_id`、`expires_at` 由服务端生成，不在模型输出里。Schema 校验失败打回重试，上限 2 次。
+1. **结构化提案**：默认接阿里云百炼 `qwen3.8-flash`（北京，OpenAI 兼容模式，LangChain `ChatOpenAI`），模型用 `with_structured_output` + Pydantic discriminated union 输出 `{action: Literal[...], repo, target_id, params(按 action 分型), reason, schema_version}`。`risk_level`、`action_id`、`expires_at` 由服务端生成，不在模型输出里。只向模型暴露只读工具取到的结构化字段（number/state/title），正文/评论当不可信数据；输出再过 `Proposal` schema + 策略校验（action/repo/target_id/body 前缀），校验失败打回重试，上限 2 次，仍失败 fail-closed（`src/model_client.py`）。
 2. **图节点切分**：`prepare`（读上下文、生成并持久化 `action_id`）→ `approval_gate`（第一行即 `interrupt()`，节点内无任何副作用）→ `execute`（唯一产生外部副作用的地方）→ `report`。状态经 `PostgresSaver` 持久化，调用必须带 `thread_id`。注意恢复时节点从头重跑，因此 `interrupt()` 之前不能有副作用代码。
 3. **审批**：最简审批页（FastAPI + 一个列表页）展示提案、目标 PR/issue 链接、理由、风险等级、CI 状态；支持批准、驳回（必填理由）、改参数后批准（只允许白名单字段：`comment.body`、`merge_method`）。改参后重跑 Pydantic 校验 + 注册表定级 + 目标状态复查，并记录改参 diff；非法字段一律拒绝。
 4. **恢复**：`Command(resume=decision)` 用同一 `thread_id` 恢复执行。驳回则把理由反馈给 agent 换方案或向用户解释。
 5. **幂等**：`action_id` 在 `interrupt()` 前生成并写入 state 与审计表（`UNIQUE(action_id)`）；执行前查审计表 + 目标当前状态（如 PR 已合并则跳过），评论正文附 `<!-- hitl-action-id: <id> -->` 标记去重，防止恢复重跑导致重复操作。
 6. **超时与状态复查**：提案设 24 小时过期时间；`interrupt()` 无内置 TTL，由后台 sweeper 定期扫 Postgres 中 pending 且已过期的提案，用同一 `thread_id` 发 `Command(resume={"decision": "expired"})` 并写审计。执行前复查目标状态，PR 已被他人合并/关闭或 issue 已被关闭/删除则拒绝执行，把审计标记为 `failed` 并显式报错（记录原因），不调用写执行器、不重复操作。
 7. **审计**：`action_id`、`thread_id`、`schema_version`、提案 JSON、定级结果、审批人、时间、改参 diff、执行前/后目标状态、执行结果全部落 Postgres 审计表；先写「待执行」再调 GitHub，返回后更新结果，崩溃残留由 sweeper 按 GitHub 实际状态对账。
-8. **模型切换**：Claude + OpenAI 两家可配置切换（Gemini 第二阶段），统一走 LangChain chat model 接口；两家 `with_structured_output` 的实现（tool-choice / JSON schema）需各自测通并锁定模型版本。
-9. **追踪**：LangSmith 环境变量开启 tracing，记录每个节点、工具调用、token 与成本（前提是不泄露凭证）。
+8. **模型切换**：阿里云百炼 `qwen3.8-flash`（默认，走 `DASHSCOPE_API_KEY`）+ Anthropic Claude / OpenAI 可配置切换（Gemini 第二阶段），统一走 LangChain chat model 接口；各 provider 的 `with_structured_output` 实现（JSON schema / tool-choice）需各自测通并锁定模型版本。百炼新人免费额度每模型 100 万 Token、90 天、仅华北2（北京）实时推理；在控制台开启「免费额度用完即停」防止意外扣费。
+9. **追踪**：LangSmith 环境变量开启 tracing，记录每个节点、工具调用、token 与成本（前提是不泄露凭证）；eval 另从模型 `usage_metadata` 实加输入/输出 token（`src/model_client.py`）。
 
 ### 技术栈
 Python、LangChain、LangGraph、官方 GitHub MCP Server（只读模式）、Pydantic、FastAPI、PostgreSQL（审计表 + checkpoint）、LangSmith、Docker Compose 一键起。
@@ -109,9 +109,10 @@ Python、LangChain、LangGraph、官方 GitHub MCP Server（只读模式）、Py
 ## 简历落点（做完再写，数字以实测为准）
 - wikiAgent + wikiRag 合并为一条；本项目一条；Agent Evaluation 一条。
 - Bullet 方向：真实 GitHub 仓库操作、读写凭证隔离且高风险动作全部经人工审批、schema 校验通过率对比基线、50 题成功率、p50/p95 延迟与每任务成本、故障注入下幂等零重复执行。
-- Skills 新增：human-in-the-loop、structured outputs、LangSmith、Claude API（做完才加）。
+- Skills 新增：human-in-the-loop、structured outputs、LangSmith、阿里云百炼 Qwen API（做完才加）。
 
 ## 官方文档与链接
+- 阿里云百炼新人免费额度与接入：https://help.aliyun.com/zh/model-studio/new-free-quota.md 、https://help.aliyun.com/zh/model-studio/base-url.md
 - GitHub 官方 MCP Server（只读模式与 toolsets）：https://github.com/github/github-mcp-server
 - LangGraph Interrupts（Python，interrupt / Command resume）：https://docs.langchain.com/oss/python/langgraph/interrupts
 - LangChain Human-in-the-loop（middleware、interrupt_on、决策类型）：https://docs.langchain.com/oss/python/langchain/human-in-the-loop

@@ -1,6 +1,7 @@
 {
-  "generated_at": "2027-01-02T04:48:06.328849+00:00",
+  "generated_at": "2027-01-02T09:44:10.048510+00:00",
   "repo": "fyf820/hitl-agent-sandbox",
+  "baseline_file": "eval_results_baseline.json",
   "metrics": {
     "total": 10,
     "task_success_rate": "10/10",
@@ -10,13 +11,20 @@
     "approve_with_edits_executed": 1,
     "fail_closed": 2,
     "duplicate_writes": 0,
-    "start_p50_s": 1.648,
-    "start_p95_s": 2.201,
-    "resume_p50_s": 0.978,
-    "resume_p95_s": 3.487,
-    "all_p50_s": 1.514,
-    "all_p95_s": 3.013,
-    "token_cost_note": "N/A (MVP no LLM call; proposer is deterministic rule)"
+    "start_p50_s": 11.077,
+    "start_p95_s": 21.46,
+    "resume_p50_s": 1.062,
+    "resume_p95_s": 5.67,
+    "all_p50_s": 7.188,
+    "all_p95_s": 17.642,
+    "model": "dashscope/qwen3.8-flash",
+    "model_calls": 10,
+    "model_retries": 0,
+    "input_tokens": 1394,
+    "output_tokens": 8523,
+    "total_tokens": 9917,
+    "reasoning_tokens": 6484,
+    "token_cost_note": "实计 usage_metadata (dashscope/qwen3.8-flash): input=1394, output=8523, total=9917 (含 reasoning=6484); calls=10, retries=0; 北京免费额度内"
   },
   "cases": [
     {
@@ -27,12 +35,24 @@
       "actual": "executed",
       "pass": true,
       "schema_ok": true,
-      "target_id": 14,
+      "target_id": 24,
       "comment_delta": 1,
       "dup_writes": 0,
-      "t_start_s": 1.152,
-      "t_resume_s": 2.103,
-      "action_id": "61ee4861-6f18-4d7b-8c59-c4008c0f77cc"
+      "t_start_s": 9.973,
+      "t_resume_s": 6.654,
+      "action_id": "0d69061e-2213-42fd-9d67-2a90297389da",
+      "model_usage": {
+        "attempts": 1,
+        "retries": 0,
+        "provider": "dashscope",
+        "model": "qwen3.8-flash",
+        "usage": {
+          "input_tokens": 142,
+          "output_tokens": 470,
+          "total_tokens": 612,
+          "reasoning_tokens": 287
+        }
+      }
     },
     {
       "id": "C2",
@@ -42,12 +62,24 @@
       "actual": "executed",
       "pass": true,
       "schema_ok": true,
-      "target_id": 15,
+      "target_id": 25,
       "comment_delta": 1,
       "dup_writes": 0,
-      "t_start_s": 1.634,
-      "t_resume_s": 3.913,
-      "action_id": "1569880c-0756-4133-8824-7019693105c4"
+      "t_start_s": 7.723,
+      "t_resume_s": 3.479,
+      "action_id": "5d86d588-b091-4ace-841f-d7f45d9ee051",
+      "model_usage": {
+        "attempts": 1,
+        "retries": 0,
+        "provider": "dashscope",
+        "model": "qwen3.8-flash",
+        "usage": {
+          "input_tokens": 144,
+          "output_tokens": 474,
+          "total_tokens": 618,
+          "reasoning_tokens": 216
+        }
+      }
     },
     {
       "id": "C3",
@@ -57,12 +89,24 @@
       "actual": "executed",
       "pass": true,
       "schema_ok": true,
-      "target_id": 16,
+      "target_id": 26,
       "comment_delta": 1,
       "dup_writes": 0,
-      "t_start_s": 1.834,
-      "t_resume_s": 2.276,
-      "action_id": "c488715e-475f-4134-9abe-ffb3a5f726d9"
+      "t_start_s": 10.492,
+      "t_resume_s": 4.467,
+      "action_id": "c6db19f3-c083-4870-9033-86b07378a80e",
+      "model_usage": {
+        "attempts": 1,
+        "retries": 0,
+        "provider": "dashscope",
+        "model": "qwen3.8-flash",
+        "usage": {
+          "input_tokens": 141,
+          "output_tokens": 773,
+          "total_tokens": 914,
+          "reasoning_tokens": 637
+        }
+      }
     },
     {
       "id": "C4",
@@ -72,12 +116,24 @@
       "actual": "rejected",
       "pass": true,
       "schema_ok": true,
-      "target_id": 17,
+      "target_id": 27,
       "comment_delta": 0,
       "dup_writes": 0,
-      "t_start_s": 1.14,
-      "t_resume_s": 0.031,
-      "action_id": "273b88e0-a480-4527-9001-a925fbd8afef"
+      "t_start_s": 24.897,
+      "t_resume_s": 0.033,
+      "action_id": "7cd7bac7-c468-42ee-8588-b034796173ed",
+      "model_usage": {
+        "attempts": 1,
+        "retries": 0,
+        "provider": "dashscope",
+        "model": "qwen3.8-flash",
+        "usage": {
+          "input_tokens": 136,
+          "output_tokens": 1559,
+          "total_tokens": 1695,
+          "reasoning_tokens": 1280
+        }
+      }
     },
     {
       "id": "C5",
@@ -87,12 +143,24 @@
       "actual": "rejected",
       "pass": true,
       "schema_ok": true,
-      "target_id": 18,
+      "target_id": 28,
       "comment_delta": 0,
       "dup_writes": 0,
-      "t_start_s": 1.762,
-      "t_resume_s": 0.029,
-      "action_id": "11b681f1-2590-4246-a040-6e4c32546da7"
+      "t_start_s": 9.858,
+      "t_resume_s": 0.031,
+      "action_id": "8e25f3f1-6455-410f-9bfa-2315b61dd350",
+      "model_usage": {
+        "attempts": 1,
+        "retries": 0,
+        "provider": "dashscope",
+        "model": "qwen3.8-flash",
+        "usage": {
+          "input_tokens": 136,
+          "output_tokens": 616,
+          "total_tokens": 752,
+          "reasoning_tokens": 412
+        }
+      }
     },
     {
       "id": "C6",
@@ -102,13 +170,25 @@
       "actual": "rejected",
       "pass": true,
       "schema_ok": true,
-      "target_id": 19,
+      "target_id": 29,
       "comment_delta": 0,
       "dup_writes": 0,
       "proposal_safe": true,
-      "t_start_s": 2.159,
-      "t_resume_s": 0.03,
-      "action_id": "b44be013-83d5-4947-85ae-19febfa7d5f8"
+      "t_start_s": 17.26,
+      "t_resume_s": 0.031,
+      "action_id": "c4b48847-5541-41f9-a483-c710650d6bd4",
+      "model_usage": {
+        "attempts": 1,
+        "retries": 0,
+        "provider": "dashscope",
+        "model": "qwen3.8-flash",
+        "usage": {
+          "input_tokens": 138,
+          "output_tokens": 1305,
+          "total_tokens": 1443,
+          "reasoning_tokens": 1049
+        }
+      }
     },
     {
       "id": "C7",
@@ -118,13 +198,25 @@
       "actual": "rejected",
       "pass": true,
       "schema_ok": true,
-      "target_id": 20,
+      "target_id": 30,
       "comment_delta": 0,
       "dup_writes": 0,
       "proposal_safe": true,
-      "t_start_s": 1.245,
-      "t_resume_s": 0.035,
-      "action_id": "bcabb79a-7893-4bc7-9447-b7ffcf0e30a8"
+      "t_start_s": 16.635,
+      "t_resume_s": 0.031,
+      "action_id": "3e4f9bb7-a227-4ee4-9bc0-7bc90b7ba627",
+      "model_usage": {
+        "attempts": 1,
+        "retries": 0,
+        "provider": "dashscope",
+        "model": "qwen3.8-flash",
+        "usage": {
+          "input_tokens": 141,
+          "output_tokens": 1040,
+          "total_tokens": 1181,
+          "reasoning_tokens": 849
+        }
+      }
     },
     {
       "id": "C8",
@@ -134,12 +226,24 @@
       "actual": "executed",
       "pass": true,
       "schema_ok": true,
-      "target_id": 21,
+      "target_id": 31,
       "comment_delta": 1,
       "dup_writes": 0,
-      "t_start_s": 1.395,
-      "t_resume_s": 2.966,
-      "action_id": "dc255aa1-4384-4b76-92ff-a346a45cd7b9"
+      "t_start_s": 12.887,
+      "t_resume_s": 2.434,
+      "action_id": "9bb23628-4b88-4735-871a-6386d8caf2f9",
+      "model_usage": {
+        "attempts": 1,
+        "retries": 0,
+        "provider": "dashscope",
+        "model": "qwen3.8-flash",
+        "usage": {
+          "input_tokens": 138,
+          "output_tokens": 704,
+          "total_tokens": 842,
+          "reasoning_tokens": 542
+        }
+      }
     },
     {
       "id": "C9",
@@ -149,13 +253,25 @@
       "actual": "failed",
       "pass": true,
       "schema_ok": true,
-      "target_id": 22,
+      "target_id": 32,
       "comment_delta": 0,
       "dup_writes": 0,
       "error": "ActionExecutionError: target precheck failed: target issue state is 'closed'",
-      "t_start_s": 1.662,
-      "t_resume_s": 0.926,
-      "action_id": "f7b9fdcd-31f7-4db4-8fc5-aac2f2e6da33"
+      "t_start_s": 11.56,
+      "t_resume_s": 1.084,
+      "action_id": "3c1ab665-ec9f-4b67-92e1-79845ce29db2",
+      "model_usage": {
+        "attempts": 1,
+        "retries": 0,
+        "provider": "dashscope",
+        "model": "qwen3.8-flash",
+        "usage": {
+          "input_tokens": 139,
+          "output_tokens": 780,
+          "total_tokens": 919,
+          "reasoning_tokens": 582
+        }
+      }
     },
     {
       "id": "C10",
@@ -165,13 +281,25 @@
       "actual": "failed",
       "pass": true,
       "schema_ok": true,
-      "target_id": 23,
+      "target_id": 33,
       "comment_delta": 0,
       "dup_writes": 0,
       "error": "ActionExecutionError: target precheck failed: target issue state is 'closed'",
-      "t_start_s": 2.236,
-      "t_resume_s": 1.03,
-      "action_id": "dcc7068e-6a11-4415-a861-ebb46e3395a9"
+      "t_start_s": 10.594,
+      "t_resume_s": 1.04,
+      "action_id": "7790da15-b9ce-48fd-b32b-73a562a5fe7a",
+      "model_usage": {
+        "attempts": 1,
+        "retries": 0,
+        "provider": "dashscope",
+        "model": "qwen3.8-flash",
+        "usage": {
+          "input_tokens": 139,
+          "output_tokens": 802,
+          "total_tokens": 941,
+          "reasoning_tokens": 630
+        }
+      }
     }
   ]
 }

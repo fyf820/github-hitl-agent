@@ -3,7 +3,7 @@
 提示（plan:60）：用同一 thread_id 调用 graph.invoke(Command(resume=decision), config)
 用法：
     py -3.12 -m src.cli start --task "检查 sandbox issue"
-    # prepare_node 用只读 PAT 查 sandbox open issues，产出结构化 Proposal
+    # prepare_node 用只读 PAT 查 sandbox open issues，交百炼 qwen3.8-flash 产出结构化 Proposal
     py -3.12 -m src.cli resume --thread-id <tid> --choice approve
     py -3.12 -m src.cli resume --thread-id <tid> --choice reject --reason "CI 没过"
     py -3.12 -m src.cli resume --thread-id <tid> --choice approve_with_edits --body "改后正文"

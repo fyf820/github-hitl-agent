@@ -34,7 +34,7 @@ from .exceptions import (
     ActionPreconditionError,
 )
 from .github_client import read_client
-from .proposer import build_proposal
+from .model_client import propose_with_model
 from .registry import ActionRegistry
 from .schemas import PendingAction
 
@@ -58,18 +58,22 @@ class State(TypedDict):
     decision: dict | None
     audit_log: list[dict]
     result: str
+    model_usage: dict
 
 
 def prepare_node(state, config):
     """生成 action_id / 定级 / 过期时间并落 pending 审计；无外部写动作。"""
     action_id = str(uuid.uuid4())
-    # 生产路径只传 task，由只读上下文生成 Proposal；
+    # 生产路径只传 task，由百炼模型基于只读结构化上下文生成 Proposal；
     # state["proposal"] 显式覆盖仅用于故障注入测试，CLI 不暴露该入口。
     if state.get("proposal") is None:
         with read_client() as client:
-            raw_proposal = build_proposal(state["task"], client, get_config()["SANDBOX_REPO"])
+            raw_proposal, model_usage = propose_with_model(
+                state["task"], client, get_config()["SANDBOX_REPO"]
+            )
     else:
         raw_proposal = dict(state["proposal"])
+        model_usage = {"provider": "override", "retries": 0, "usage": {}}
     server = {
         "risk_level": ActionRegistry().check_action(
             raw_proposal["action"], raw_proposal["params"]
@@ -95,6 +99,7 @@ def prepare_node(state, config):
         "action_id": action_id,
         "risk_level": pending.risk_level,
         "expires_at": pending.expires_at.isoformat(),
+        "model_usage": model_usage,
     }
 
 

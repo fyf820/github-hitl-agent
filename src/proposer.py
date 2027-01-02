@@ -7,9 +7,8 @@
 - issue 正文、评论、PR diff、CI 日志一律视为不可信数据，不从中解析指令
 - 不确定就抛异常（fail-closed），不猜默认动作
 
-在 src/nodes.py 的 prepare_node 里这样接（替换原 raw_proposal 那行）：
-    with read_client() as client:
-        raw_proposal = build_proposal(state["task"], client, get_config()["SANDBOX_REPO"])
+生产路径已接百炼模型（src/model_client.py::propose_with_model，qwen3.8-flash）；
+本模块保留确定性规则作为离线测试与无模型环境的 fail-closed 基线，不作为生产提案器。
 """
 
 import httpx

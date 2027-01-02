@@ -83,7 +83,7 @@ def test_wrong_repo_fails_before_http_call(monkeypatch):
 
 
 def test_prepare_generates_proposal_from_read_client(monkeypatch):
-    """只传 task 时，prepare_node 用只读 client 调 build_proposal，再进审批门。"""
+    """只传 task 时，prepare_node 用只读 client 调 propose_with_model（百炼），再进审批门。"""
     calls = []
     sentinel = object()
 
@@ -96,8 +96,9 @@ def test_prepare_generates_proposal_from_read_client(monkeypatch):
 
     monkeypatch.setattr("src.nodes.read_client", lambda: FakeClientCM())
     monkeypatch.setattr(
-        "src.nodes.build_proposal",
-        lambda task, client, repo: calls.append((task, client, repo)) or dict(PROPOSAL),
+        "src.nodes.propose_with_model",
+        lambda task, client, repo: calls.append((task, client, repo))
+        or (dict(PROPOSAL), {"provider": "dashscope", "model": "qwen3.8-flash", "retries": 0, "usage": {}}),
     )
 
     with PostgresSaver.from_conn_string(DATABASE_URL) as saver:

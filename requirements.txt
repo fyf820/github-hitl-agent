@@ -6,3 +6,8 @@ pydantic>=2.10
 python-dotenv>=1.0
 httpx>=0.28
 pytest>=8.0
+# 模型提案（默认阿里云百炼 qwen3.8-flash，走 OpenAI 兼容接口）
+langchain-core>=1.4.7,<2
+langchain-openai>=1.8,<2
+# 可选备选 provider（切到 Anthropic 时使用）
+langchain-anthropic>=1.9,<2
