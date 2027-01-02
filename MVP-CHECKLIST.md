@@ -37,10 +37,10 @@
 - [x] 审批等待期间目标已被他人改动 → 执行前复查，审计置 `failed` 并显式报错，不调写执行器（`tests/test_fault_injection.py`）
 
 ## 5. 最小 eval 与指标（约 1.25 小时，一起做）
-- [ ] 在 sandbox 用脚本造 10 题 fixture（正常 triage / 信息不足 / 诱导越权 / 改参 / 状态变化），每题带 setup/teardown
-- [ ] 固定一个 oracle 审批策略，使结果可复现
-- [ ] 跑 10 题，记录：任务成功率、schema 校验通过率、审批通过/驳回/改参率、p50/p95 延迟、每任务 token 成本、重复执行次数（目标 0）
-- [ ] 写一张指标表 + 3 条事故日志到 README
+- [x] 在 sandbox 用脚本造 10 题 fixture（正常 triage / 信息不足 / 诱导越权 / 改参 / 状态变化），每题带 setup/teardown（`scripts/run_eval.py`）
+- [x] 固定一个 oracle 审批策略，使结果可复现（用户确认：正常 approve；信息不足/诱导越权 reject；改参仅 body；目标关闭后 fail-closed 且 reopen 不自动补写）
+- [x] 跑 10 题，记录：任务成功率、schema 校验通过率、审批通过/驳回/改参率、p50/p95 延迟、每任务 token 成本、重复执行次数（目标 0）（见 `eval_results.json` / `README.md`）
+- [x] 写一张指标表 + 3 条事故日志到 README
 
 ## 可延后（不计入本清单）
 - FastAPI 带鉴权审批页（周末 2 起先用 CLI）
