@@ -234,7 +234,8 @@ def execute_node(state):
         return {"result": f"failed: {type(exc).__name__}: {exc}", "audit_log": audit_log}
 
     with psycopg.connect(DATABASE_URL) as conn:
-        mark_status(conn, action_id, "executed", result=str(out))
+        mark_status(conn, action_id, "executed", result=str(out),
+                    expected_status=STATUS_EXECUTED)
     return {"result": f"approved: {out}", "audit_log": audit_log + [
         {"action_id": action_id, "status": "executed", "params": validated.proposal.params.model_dump()}
     ]}
