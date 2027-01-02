@@ -20,6 +20,7 @@ from pydantic import ValidationError
 from .audit_repo import (
     STATUS_EXPIRED,
     STATUS_FAILED,
+    STATUS_EXECUTED,
     STATUS_REJECTED,
     find_by_action_id,
     insert_pending,
@@ -228,7 +229,8 @@ def execute_node(state):
         )
     except Exception as exc:
         with psycopg.connect(DATABASE_URL) as conn:
-            mark_status(conn, action_id, STATUS_FAILED, result=f"{type(exc).__name__}: {exc}")
+            mark_status(conn, action_id, STATUS_FAILED, result=f"{type(exc).__name__}: {exc}",
+                        expected_status=STATUS_EXECUTED)
         return {"result": f"failed: {type(exc).__name__}: {exc}", "audit_log": audit_log}
 
     with psycopg.connect(DATABASE_URL) as conn:
