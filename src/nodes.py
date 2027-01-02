@@ -46,7 +46,7 @@ def step0_check() -> None:
         version = importlib.metadata.version("langgraph")
         print(f"[Step 0] langgraph {version} ready -> start Step 1")
     except importlib.metadata.PackageNotFoundError:
-        print('[Step 0] langgraph not installed -> pip install "langgraph>=0.3"')
+        print('[Step 0] langgraph not installed -> pip install "langgraph>=1.3,<2"')
 
 
 class State(TypedDict):
@@ -117,7 +117,10 @@ def approval_gate_node(state):
 
 def check_target_open(proposal: dict) -> tuple[bool, str]:
     """用只读 PAT 复查目标 issue 是否仍为 open；返回 (是否放行, 原因)。"""
-    token = get_config()["GITHUB_READ_PAT"]
+    config = get_config()
+    if proposal.get("repo") != config["SANDBOX_REPO"]:
+        return False, "repo outside sandbox"
+    token = config["GITHUB_READ_PAT"]
     if not token:
         return False, "GITHUB_READ_PAT not set"
     url = f"https://api.github.com/repos/{proposal['repo']}/issues/{proposal['target_id']}"

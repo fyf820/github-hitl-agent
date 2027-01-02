@@ -146,3 +146,12 @@ def test_timeout_retries_then_success():
     proposal, meta = propose_with_model("检查 issue", FakeClient(), REPO, model=model)
     assert meta["attempts"] == 2
     assert proposal["target_id"] == 1
+
+
+def test_raw_exception_text_never_reaches_model_or_cli():
+    secret = "LEAK_MARKER_DO_NOT_SEND_12345"
+    model = FakeChatModel([RuntimeError(f"request to https://x?key={secret} failed")] * 3)
+    with pytest.raises(ActionPreconditionError) as exc_info:
+        propose_with_model("检查 issue", FakeClient(), REPO, model=model)
+    assert secret not in str(exc_info.value)
+    assert all(secret not in msg for msg in model.runnable.calls)

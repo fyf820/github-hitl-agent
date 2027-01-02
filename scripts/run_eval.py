@@ -104,6 +104,7 @@ def comment_count(number):
 
 
 def start_case(task, thread_id):
+    _LAST_USAGE.clear()
     t0 = time.perf_counter()
     with PostgresSaver.from_conn_string(DATABASE_URL) as saver:
         graph = build_graph(saver)

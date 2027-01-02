@@ -110,6 +110,13 @@ def _validate_policy(proposal: dict, repo: str, candidates: list[dict]) -> None:
         raise ActionPreconditionError("model proposed invalid params.body")
 
 
+def _safe_retry_note(exc: Exception) -> str:
+    """只返回固定类别原因，绝不把原始异常文本送进模型上下文或 CLI 输出（防凭证/URL 泄漏）。"""
+    if isinstance(exc, (ValidationError, TypeError, AttributeError, ActionPreconditionError)):
+        return "结构化输出未通过 schema/策略校验（action/repo/target_id/body 规则）"
+    return "模型调用失败或超时，请重新输出合规结构化 JSON"
+
+
 def _add_usage(total: dict, usage: dict) -> None:
     for k in ("input_tokens", "output_tokens", "total_tokens"):
         total[k] = total.get(k, 0) + (usage.get(k) or 0)
@@ -176,8 +183,9 @@ def propose_with_model(
             status = getattr(getattr(exc, "response", None), "status_code", None)
             if status in (401, 403, 404):
                 raise ActionPreconditionError(f"model API error (HTTP {status})") from None
-            last_error = f"{type(exc).__name__}: {str(exc).splitlines()[0][:200]}"
-            error_note = last_error
+            note = _safe_retry_note(exc)
+            last_error = f"{type(exc).__name__}: {note}"
+            error_note = note
             continue
 
         return proposal, {

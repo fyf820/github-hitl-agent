@@ -73,7 +73,7 @@ def main() -> None:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_start = sub.add_parser("start", help="从只读 GitHub 上下文生成提案并在 approvalGate 暂停")
-    p_start.add_argument("--task", required=True, help="任务描述，写入 proposal.reason")
+    p_start.add_argument("--task", required=True, help="任务描述，送入百炼模型生成结构化提案")
     p_start.add_argument("--thread-id", default=None)
     p_start.set_defaults(func=cmd_start)
 

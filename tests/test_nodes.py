@@ -8,7 +8,7 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
 
 from src.audit_repo import STATUS_FAILED, STATUS_REJECTED, find_by_action_id
-from src.nodes import DATABASE_URL, build_graph
+from src.nodes import DATABASE_URL, build_graph, check_target_open
 
 pytestmark = pytest.mark.skipif(not DATABASE_URL, reason="DATABASE_URL not set")
 
@@ -80,6 +80,15 @@ def test_wrong_repo_fails_before_http_call(monkeypatch):
             assert row["status"] == STATUS_FAILED
         finally:
             _cleanup(action_id)
+
+
+def test_check_target_open_rejects_repo_outside_sandbox(monkeypatch):
+    """非 sandbox 仓库在发任何 HTTP 请求前就被拒绝。"""
+    called = []
+    monkeypatch.setattr("src.nodes.httpx.get", lambda *a, **kw: called.append(a))
+    ok, reason = check_target_open({"repo": "evil/repo", "target_id": 1})
+    assert (ok, reason) == (False, "repo outside sandbox")
+    assert called == []
 
 
 def test_prepare_generates_proposal_from_read_client(monkeypatch):
